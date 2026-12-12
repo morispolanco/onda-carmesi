@@ -1,0 +1,9 @@
+{
+  "framework": "nextjs",
+  "crons": [
+    {
+      "path": "/api/cron/publish-daily",
+      "schedule": "0 23 * * *"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LISTENER
+  CREATOR
+  ADMIN
+}
+
+enum EpisodeStatus {
+  DRAFT
+  SCHEDULED
+  ON_AIR
+  AIRED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         UserRole      @default(LISTENER)
+  city         String?       @default("Ciudad de Guatemala")
+  country      String?       @default("Guatemala")
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  lastLoginAt  DateTime?
+  visits       PageVisit[]
+  plays        EpisodePlay[]
+}
+
+model Series {
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  title           String
+  genre           String
+  synopsis        String
+  coverUrl        String
+  broadcastTimeGt String      @default("17:00")
+  active          Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  characters      Character[]
+  episodes        Episode[]
+}
+
+model Character {
+  id        String  @id @default(cuid())
+  seriesId  String
+  series    Series  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name      String
+  role      String
+  bio       String
+  color     String  @default("#e05d6f")
+  pitch     Float   @default(1.0)
+  rate      Float   @default(0.95)
+  voiceURI  String?
+}
+
+model Episode {
+  id          String        @id @default(cuid())
+  seriesId    String
+  series      Series        @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String
+  airDate     String        // YYYY-MM-DD (Hora de Guatemala)
+  status      EpisodeStatus @default(SCHEDULED)
+  cliffhanger String
+  durationSec Int           @default(1800)
+  scriptJson  Json          // Array of dialogue & SFX cues totaling 30:00
+  playsCount  Int           @default(0)
+  createdAt   DateTime      @default(now())
+  plays       EpisodePlay[]
+
+  @@unique([seriesId, number])
+}
+
+model PageVisit {
+  id          String   @id @default(cuid())
+  path        String
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId   String
+  deviceType  String   @default("desktop") // mobile | desktop | tablet
+  browser     String   @default("Chrome")
+  country     String   @default("Guatemala")
+  city        String   @default("Ciudad de Guatemala")
+  referrer    String   @default("Directo")
+  durationSec Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path])
+}
+
+model EpisodePlay {
+  id          String   @id @default(cuid())
+  episodeId   String
+  episode     Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionId   String
+  listenedSec Int      @default(0)
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([episodeId, createdAt])
+}
